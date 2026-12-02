@@ -21,8 +21,7 @@ export async function middleware(request: NextRequest) {
     try {
       await jwtVerify(token, SECRET_KEY, { algorithms: ['HS256'] });
       return NextResponse.next();
-    } catch (error) {
-      // Invalid or expired token
+    } catch {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('redirect', pathname);
       const response = NextResponse.redirect(loginUrl);
