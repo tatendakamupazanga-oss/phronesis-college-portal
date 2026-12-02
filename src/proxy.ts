@@ -5,7 +5,7 @@ import { jwtVerify } from 'jose';
 const rawSecret = (process.env.SESSION_SECRET || 'phronesis-secure-jwt-secret-key-32chars-min').trim();
 const SECRET_KEY = new TextEncoder().encode(rawSecret);
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname.startsWith('/portal')) {
