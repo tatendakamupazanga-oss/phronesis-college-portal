@@ -2,9 +2,8 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 
-const SECRET_KEY = new TextEncoder().encode(
-  process.env.SESSION_SECRET || 'phronesis-secure-jwt-secret-key-32chars-min'
-);
+const rawSecret = (process.env.SESSION_SECRET || 'phronesis-secure-jwt-secret-key-32chars-min').trim();
+const SECRET_KEY = new TextEncoder().encode(rawSecret);
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

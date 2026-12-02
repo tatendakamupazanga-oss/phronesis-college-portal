@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import { studentLoginAction, staffGateLoginAction } from './actions';
 import { 
   GraduationCap, 
@@ -16,7 +15,6 @@ import {
 } from 'lucide-react';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [tab, setTab] = useState<'student' | 'staff'>('student');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +34,7 @@ export default function LoginPage() {
         setError(res.error);
         setLoading(false);
       } else if (res?.success && res?.redirectUrl) {
-        // Use hard navigation so the browser immediately sends the new session cookie
-        window.location.href = res.redirectUrl;
+        window.location.assign(res.redirectUrl);
       } else {
         setError('Unexpected response from authentication server.');
         setLoading(false);
@@ -72,7 +69,6 @@ export default function LoginPage() {
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        {/* Role Tab Switcher */}
         <div className="grid grid-cols-2 p-1 bg-slate-200/80 rounded-xl mb-4 text-xs font-semibold">
           <button
             type="button"

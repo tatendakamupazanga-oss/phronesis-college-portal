@@ -8,7 +8,7 @@ export function PortalHeader({ session }: { session: SessionPayload }) {
   async function handleLogout() {
     'use server';
     const cookieStore = await cookies();
-    cookieStore.delete('session_token');
+    cookieStore.delete('session');
     redirect('/login');
   }
 

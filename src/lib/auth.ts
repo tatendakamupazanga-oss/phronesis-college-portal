@@ -2,9 +2,10 @@ import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
 import { Role } from '@prisma/client';
 
-const SECRET_KEY = new TextEncoder().encode(
-  process.env.SESSION_SECRET || 'phronesis-secure-jwt-secret-key-32chars-min'
-);
+const rawSecret = (process.env.SESSION_SECRET || 'phronesis-secure-jwt-secret-key-32chars-min').trim();
+const SECRET_KEY = new TextEncoder().encode(rawSecret);
+
+export const SESSION_COOKIE_NAME = 'session';
 
 export interface SessionPayload {
   userId: string;
@@ -25,7 +26,7 @@ export async function createSession(payload: SessionPayload) {
     .sign(SECRET_KEY);
 
   const cookieStore = await cookies();
-  cookieStore.set('session', token, {
+  cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -38,7 +39,7 @@ export async function createSession(payload: SessionPayload) {
 
 export async function getSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get('session')?.value;
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
   if (!token) return null;
 
@@ -54,5 +55,5 @@ export async function getSession(): Promise<SessionPayload | null> {
 
 export async function clearSession() {
   const cookieStore = await cookies();
-  cookieStore.delete('session');
+  cookieStore.delete(SESSION_COOKIE_NAME);
 }
