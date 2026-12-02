@@ -101,7 +101,7 @@ export default async function StudentReportCardPage({
             {/* Masthead: centred crest, school name, accreditation */}
             <header className="flex flex-col items-center text-center pb-4 border-b-2 border-navy-900">
               <Image
-                src="/logo.png"
+                src="/logo.svg"
                 alt="Phronesis Secondary School crest"
                 width={72}
                 height={72}
