@@ -20,7 +20,11 @@ import {
 export default function ApplyOnlinePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmation, setConfirmation] = useState<{ applicationNo: string; targetForm: number; chosenCombination: string | null } | null>(null);
+  const [confirmation, setConfirmation] = useState<{
+    applicationNo: string;
+    targetForm: number;
+    chosenCombination: string | null;
+  } | null>(null);
 
   const [form, setForm] = useState({
     firstName: '',
@@ -30,14 +34,16 @@ export default function ApplyOnlinePage() {
     targetForm: 1,
     entryYear: 2027,
     previousSchool: '',
-    chosenCombination: 'O-Level Commercials',
+    chosenCombination: 'General ZJC Subjects',
 
-    // Form 1 fields
+    // Form 1 fields (6 ZIMSEC Grade 7 Subjects)
     grade7IndexNo: '',
     englishUnits: 2,
     mathUnits: 2,
-    generalPaperUnits: 2,
     indigenousUnits: 2,
+    scienceTechUnits: 2,
+    socialScienceUnits: 2,
+    peArtsUnits: 2,
 
     // Forms 2, 3, 4 fields
     previousClass: 'Form 2 Third Term',
@@ -64,8 +70,10 @@ export default function ApplyOnlinePage() {
   const totalCalculatedUnits =
     Number(form.englishUnits) +
     Number(form.mathUnits) +
-    Number(form.generalPaperUnits) +
-    Number(form.indigenousUnits);
+    Number(form.indigenousUnits) +
+    Number(form.scienceTechUnits) +
+    Number(form.socialScienceUnits) +
+    Number(form.peArtsUnits);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -90,12 +98,12 @@ export default function ApplyOnlinePage() {
     <div className="min-h-screen bg-[#f4f6f9] text-[#0f1e36] font-sans pb-16">
       <header className="bg-white border-b border-slate-200 border-t-[3px] border-t-[#0f1e36] py-4 px-6 sm:px-12 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-lg bg-[#091322] p-1 flex items-center justify-center">
+          <div className="h-11 w-11 rounded-xl bg-[#091322] p-1.5 flex items-center justify-center shrink-0 shadow-xs">
             <Image
-              src="/logo.png"
+              src="/logo.svg"
               alt="Phronesis Crest"
-              width={34}
-              height={34}
+              width={36}
+              height={36}
               className="object-contain"
               priority
             />
@@ -155,15 +163,15 @@ export default function ApplyOnlinePage() {
             <div className="text-[11px] text-slate-500 max-w-md mx-auto bg-blue-50 border border-blue-200 p-3.5 rounded-lg text-left space-y-1">
               <strong className="text-blue-900 block font-semibold">Required for registration clearance:</strong>
               <ul className="list-disc list-inside space-y-0.5">
-                <li>Copy of certified birth certificate[cite: 5]</li>
+                <li>Copy of certified birth certificate</li>
                 {confirmation.targetForm === 1 ? (
-                  <li>Grade 7 result slip / mid-term report card[cite: 5]</li>
+                  <li>Grade 7 result slip / mid-term report card</li>
                 ) : confirmation.targetForm >= 5 ? (
-                  <li>ZIMSEC O-Level results slip[cite: 5]</li>
+                  <li>ZIMSEC O-Level results slip</li>
                 ) : (
-                  <li>Current secondary school term report card[cite: 5]</li>
+                  <li>Current secondary school term report card</li>
                 )}
-                <li>Medical report & parent/guardian contact details[cite: 5]</li>
+                <li>Medical report & parent/guardian contact details</li>
               </ul>
             </div>
 
@@ -180,20 +188,20 @@ export default function ApplyOnlinePage() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden">
             <div className="bg-[#0f1e36] p-6 text-white space-y-1">
               <span className="inline-block px-2.5 py-0.5 rounded text-[10px] font-bold bg-white/10 uppercase tracking-widest text-slate-200">
-                Admissions Session 2027 • Knowledge and Wisdom[cite: 5]
+                Admissions Session 2027 • Knowledge and Wisdom
               </span>
               <h1 className="text-xl sm:text-2xl font-serif font-bold">
                 Student Admission Application
               </h1>
               <p className="text-xs text-slate-300">
-                Form 1 requires Grade 7 results. Forms 2–4 use previous term reports. Form 5 & 6 (A-Level) require O-Level results and combinations[cite: 5].
+                Form 1 requires Grade 7 results (6 subjects). Forms 2–4 use previous term reports. Form 5 & 6 (A-Level) require O-Level results and combinations.
               </p>
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-8 text-xs">
               {error && (
                 <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex items-center gap-2">
-                  <AlertCircle className="h-5 w-5 flex-shrink-0" />
+                  <AlertCircle className="h-5 w-5 shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
@@ -284,7 +292,7 @@ export default function ApplyOnlinePage() {
                     <input
                       type="text"
                       required
-                      placeholder={isForm1 ? "e.g. Glen View 9 Primary" : "e.g. Highfield High School"}
+                      placeholder={isForm1 ? 'e.g. Glen View 9 Primary' : 'e.g. Highfield High School'}
                       value={form.previousSchool}
                       onChange={(e) => setForm({ ...form, previousSchool: e.target.value })}
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#0f1e36]"
@@ -298,13 +306,13 @@ export default function ApplyOnlinePage() {
                 <div className="space-y-4 bg-slate-50 p-5 rounded-xl border border-slate-200">
                   <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-slate-900 font-bold uppercase tracking-wider text-[11px]">
                     <BookMarked className="h-4 w-4 text-blue-900" />
-                    <span>2. Select Subject Combination ({isOLevel ? 'O-Level Stream' : 'A-Level Combination'})[cite: 7, 8]</span>
+                    <span>2. Select Subject Combination ({isOLevel ? 'O-Level Stream' : 'A-Level Combination'})</span>
                   </div>
 
                   {isOLevel && (
                     <div>
                       <label className="block font-semibold text-slate-700 uppercase mb-1">
-                        Select O-Level Stream[cite: 7]
+                        Select O-Level Stream
                       </label>
                       <select
                         value={form.chosenCombination}
@@ -313,12 +321,12 @@ export default function ApplyOnlinePage() {
                       >
                         {O_LEVEL_COMBINATIONS.map((c) => (
                           <option key={c.id} value={`${c.title} (${c.subjects.join(', ')})`}>
-                            {c.title} — [{c.subjects.slice(6).join(', ')}][cite: 7]
+                            {c.title} — [{c.subjects.slice(6).join(', ')}]
                           </option>
                         ))}
                       </select>
                       <p className="text-[11px] text-slate-500 mt-1.5 italic">
-                        All O-Level candidates study core subjects: Mathematics, English, Shona, Heritage, Combined Science, Computer Science plus chosen electives[cite: 7].
+                        All O-Level candidates study core subjects: Mathematics, English, Shona, Heritage, Combined Science, Computer Science plus chosen electives.
                       </p>
                     </div>
                   )}
@@ -326,24 +334,24 @@ export default function ApplyOnlinePage() {
                   {isALevel && (
                     <div>
                       <label className="block font-semibold text-slate-700 uppercase mb-1">
-                        Select A-Level Subject Combination[cite: 8]
+                        Select A-Level Subject Combination
                       </label>
                       <select
                         value={form.chosenCombination}
                         onChange={(e) => setForm({ ...form, chosenCombination: e.target.value })}
                         className="w-full px-3 py-2.5 border-2 border-slate-300 rounded-lg font-bold text-slate-900 bg-white"
                       >
-                        <optgroup label="Advanced Level Sciences[cite: 8]">
+                        <optgroup label="Advanced Level Sciences">
                           {A_LEVEL_COMBINATIONS.filter((c) => c.category === 'Sciences').map((c) => (
                             <option key={c.id} value={`${c.title} (${c.subjects.join(', ')})`}>
-                              {c.title}: {c.subjects.join(' • ')}[cite: 8]
+                              {c.title}: {c.subjects.join(' • ')}
                             </option>
                           ))}
                         </optgroup>
-                        <optgroup label="Advanced Level Commercials[cite: 8]">
+                        <optgroup label="Advanced Level Commercials">
                           {A_LEVEL_COMBINATIONS.filter((c) => c.category === 'Commercials').map((c) => (
                             <option key={c.id} value={`${c.title} (${c.subjects.join(', ')})`}>
-                              {c.title}: {c.subjects.join(' • ')}[cite: 8]
+                              {c.title}: {c.subjects.join(' • ')}
                             </option>
                           ))}
                         </optgroup>
@@ -353,18 +361,16 @@ export default function ApplyOnlinePage() {
                 </div>
               )}
 
-              {/* Section 3: QUALIFYING ACADEMIC EVIDENCE BY LEVEL */}
-
-              {/* CASE A: Form 1 Applicant (Grade 7 Units) */}
+              {/* CASE A: Form 1 Applicant (Grade 7 ZIMSEC 6 Subjects) */}
               {isForm1 && (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                     <div className="flex items-center gap-2 text-slate-800 font-bold uppercase tracking-wider text-[11px]">
                       <Award className="h-4 w-4 text-[#0f1e36]" />
-                      <span>3. Grade 7 ZIMSEC Examination Results[cite: 5]</span>
+                      <span>3. Grade 7 ZIMSEC Examination Results (6 Subjects)</span>
                     </div>
                     <span className="font-mono font-bold text-xs bg-slate-100 text-[#0f1e36] px-2.5 py-0.5 rounded border border-slate-300">
-                      Total: {totalCalculatedUnits} Units
+                      Total: {totalCalculatedUnits} Units (6–54)
                     </span>
                   </div>
 
@@ -381,9 +387,11 @@ export default function ApplyOnlinePage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <div>
-                      <label className="block font-semibold text-slate-700 uppercase text-[10px] mb-1">English (1-9)</label>
+                      <label className="block font-semibold text-slate-700 uppercase text-[10px] mb-1">
+                        English (1–9)
+                      </label>
                       <input
                         type="number"
                         min={1}
@@ -396,7 +404,9 @@ export default function ApplyOnlinePage() {
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-slate-700 uppercase text-[10px] mb-1">Maths (1-9)</label>
+                      <label className="block font-semibold text-slate-700 uppercase text-[10px] mb-1">
+                        Mathematics (1–9)
+                      </label>
                       <input
                         type="number"
                         min={1}
@@ -409,20 +419,9 @@ export default function ApplyOnlinePage() {
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-slate-700 uppercase text-[10px] mb-1">General Paper (1-9)</label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={9}
-                        required
-                        value={form.generalPaperUnits}
-                        onChange={(e) => setForm({ ...form, generalPaperUnits: Number(e.target.value) })}
-                        className="w-full px-3 py-2 text-center font-bold font-mono border border-slate-300 rounded-lg bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-slate-700 uppercase text-[10px] mb-1">Indigenous Lang (1-9)</label>
+                      <label className="block font-semibold text-slate-700 uppercase text-[10px] mb-1">
+                        Shona (1–9)
+                      </label>
                       <input
                         type="number"
                         min={1}
@@ -433,16 +432,61 @@ export default function ApplyOnlinePage() {
                         className="w-full px-3 py-2 text-center font-bold font-mono border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 uppercase text-[10px] mb-1">
+                        Science & Technology (1–9)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={9}
+                        required
+                        value={form.scienceTechUnits}
+                        onChange={(e) => setForm({ ...form, scienceTechUnits: Number(e.target.value) })}
+                        className="w-full px-3 py-2 text-center font-bold font-mono border border-slate-300 rounded-lg bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 uppercase text-[10px] mb-1">
+                        Social Science (1–9)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={9}
+                        required
+                        value={form.socialScienceUnits}
+                        onChange={(e) => setForm({ ...form, socialScienceUnits: Number(e.target.value) })}
+                        className="w-full px-3 py-2 text-center font-bold font-mono border border-slate-300 rounded-lg bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 uppercase text-[10px] mb-1">
+                        Physical Education & Arts (1–9)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={9}
+                        required
+                        value={form.peArtsUnits}
+                        onChange={(e) => setForm({ ...form, peArtsUnits: Number(e.target.value) })}
+                        className="w-full px-3 py-2 text-center font-bold font-mono border border-slate-300 rounded-lg bg-white"
+                      />
+                    </div>
                   </div>
                 </div>
               )}
 
-              {/* CASE B: Forms 2, 3, 4 Transfer Applicants (Previous Report Book) */}
+              {/* CASE B: Forms 2, 3, 4 Transfer Applicants */}
               {(isForm2 || isOLevel) && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-slate-800 font-bold uppercase tracking-wider text-[11px]">
                     <FileSpreadsheet className="h-4 w-4 text-[#0f1e36]" />
-                    <span>3. Previous Term Report Book Details[cite: 5]</span>
+                    <span>3. Previous Term Report Book Details</span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
@@ -485,12 +529,12 @@ export default function ApplyOnlinePage() {
                 </div>
               )}
 
-              {/* CASE C: Forms 5 & 6 (A-Level Applicants - O-Level Results) */}
+              {/* CASE C: Forms 5 & 6 (A-Level Applicants) */}
               {isALevel && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-slate-800 font-bold uppercase tracking-wider text-[11px]">
                     <Award className="h-4 w-4 text-[#0f1e36]" />
-                    <span>3. ZIMSEC O-Level Examination Results Record[cite: 5]</span>
+                    <span>3. ZIMSEC O-Level Examination Results Record</span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
@@ -539,7 +583,7 @@ export default function ApplyOnlinePage() {
               <div className="space-y-4">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-slate-800 font-bold uppercase tracking-wider text-[11px]">
                   <Phone className="h-4 w-4 text-[#0f1e36]" />
-                  <span>4. Parent / Guardian Details[cite: 5]</span>
+                  <span>4. Parent / Guardian Details</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -584,7 +628,7 @@ export default function ApplyOnlinePage() {
                   <textarea
                     rows={2}
                     required
-                    placeholder="e.g. 12787 Glen View 7, Harare[cite: 5]"
+                    placeholder="e.g. 12787 Glen View 7, Harare"
                     value={form.guardianAddress}
                     onChange={(e) => setForm({ ...form, guardianAddress: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#0f1e36]"
@@ -595,7 +639,7 @@ export default function ApplyOnlinePage() {
               {/* Submit Button */}
               <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
                 <span className="text-[11px] text-slate-500">
-                  Phronesis College • Glen View 7, Harare[cite: 5]
+                  Phronesis College • Glen View 7, Harare
                 </span>
 
                 <button

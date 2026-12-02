@@ -342,45 +342,47 @@ model BookLoan {
 // -------------------------------------------------------------
 
 model Application {
-  id                  String            @id @default(uuid())
-  applicationNo       String            @unique
-  firstName           String
-  lastName            String
-  dateOfBirth         DateTime
-  gender              String
-  targetForm          Int
-  entryYear           Int               @default(2027)
-  previousSchool      String
+  id                 String            @id @default(uuid())
+  applicationNo      String            @unique
+  firstName          String
+  lastName           String
+  dateOfBirth        DateTime
+  gender             String
+  targetForm         Int               @default(1)
+  entryYear          Int               @default(2027)
+  chosenCombination  String?
+  previousSchool     String
 
-  chosenCombination   String?
+  // Form 1 (Grade 7 ZIMSEC 6 Subjects)
+  grade7IndexNo            String?
+  englishUnits                Int?
+  mathUnits                   Int?
+  PhysicalEducationandArtsUnits           Int?
+  ShonaUnits                  Int?
+  scienceandTechnologyUnits   Int?
+  socialScienceUnits          Int?
+  peArtsUnits                 Int?
+  totalUnits                  Int?
 
-  grade7IndexNo       String?
-  englishUnits        Int?
-  mathUnits           Int?
-  generalPaperUnits   Int?
-  indigenousUnits     Int?
-  totalUnits          Int?
+  // Forms 2–4 (Previous Term Report)
+  previousClass      String?
+  previousAverage    Float?
+  previousPosition   String?
 
-  previousClass       String?
-  previousAverage     Float?
-  previousPosition    String?
-
-  oLevelCandidateNo   String?
-  oLevelPassesCount   Int?
+  // Forms 5–6 (O-Level Results)
+  oLevelCandidateNo  String?
+  oLevelPassesCount  Int?
   oLevelSummaryGrades String?
 
-  guardianName        String
-  guardianPhone       String
-  guardianEmail       String?
-  guardianAddress     String
-
-  status              ApplicationStatus @default(PENDING)
-  adminNotes          String?
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @default(now()) @updatedAt
-
-  @@index([status])
-  @@index([applicationNo])
+  // Guardian & Status
+  guardianName       String
+  guardianPhone      String
+  guardianEmail      String?
+  guardianAddress    String
+  status             ApplicationStatus @default(PENDING)
+  adminRemarks       String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 }
 
 // -------------------------------------------------------------

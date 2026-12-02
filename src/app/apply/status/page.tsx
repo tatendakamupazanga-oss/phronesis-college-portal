@@ -35,7 +35,7 @@ export default function ApplicationStatusPage() {
         <Link href="/" className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-lg bg-[#091322] p-1 flex items-center justify-center">
             <Image
-              src="/logo.png"
+              src="/logo.svg"
               alt="Phronesis Crest"
               width={34}
               height={34}
