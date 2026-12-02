@@ -115,8 +115,8 @@ export default async function AdmissionsPortalPage() {
                             {app.totalUnits} Grade 7 Units
                           </span>
                           <span className="block text-[10px] text-slate-400 font-mono mt-0.5">
-                            Eng:{app.englishUnits} Math:{app.mathUnits} GP:{app.generalPaperUnits} Ind:{app.indigenousUnits}
-                          </span>
+  E:{app.englishUnits} M:{app.mathUnits} Sh:{app.ShonaUnits} Sc:{app.scienceandTechnologyUnits} SS:{app.socialScienceUnits} PE:{app.PhysicalEducationandArtsUnits ?? app.peArtsUnits}
+                     </span>
                         </div>
                       ) : app.targetForm >= 5 ? (
                         <div>

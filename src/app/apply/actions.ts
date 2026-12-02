@@ -113,13 +113,14 @@ export async function submitApplicationAction(input: SubmitApplicationInput) {
         previousSchool: previousSchool.trim(),
         chosenCombination: chosenCombination || null,
 
-        // Form 1 fields
+        // Form 1 fields mapped to exact schema columns
         grade7IndexNo: level === 1 ? grade7IndexNo?.trim() || null : null,
         englishUnits: level === 1 ? eng : null,
         mathUnits: level === 1 ? math : null,
-        indigenousUnits: level === 1 ? shona : null,
-        scienceTechUnits: level === 1 ? sciTech : null,
+        ShonaUnits: level === 1 ? shona : null,
+        scienceandTechnologyUnits: level === 1 ? sciTech : null,
         socialScienceUnits: level === 1 ? socSci : null,
+        PhysicalEducationandArtsUnits: level === 1 ? peArts : null,
         peArtsUnits: level === 1 ? peArts : null,
         totalUnits,
 
