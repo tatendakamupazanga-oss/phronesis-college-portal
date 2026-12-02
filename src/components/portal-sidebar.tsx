@@ -106,6 +106,7 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-xs'
@@ -129,13 +130,13 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
             {session.role.toLowerCase()}
           </p>
         </div>
-        <Link
+        <a
           href="/api/auth/logout"
           className="p-2 rounded-lg hover:bg-white/10 text-slate-400 hover:text-red-400 transition"
           title="Sign out of portal"
         >
           <LogOut className="h-4 w-4" />
-        </Link>
+        </a>
       </div>
     </aside>
   );

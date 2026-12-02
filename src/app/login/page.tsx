@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { studentLoginAction, staffGateLoginAction } from './actions';
 import { 
   GraduationCap, 
   ShieldCheck, 
@@ -26,15 +25,24 @@ export default function LoginPage() {
 
     try {
       const formData = new FormData(e.currentTarget);
-      const res = tab === 'student' 
-        ? await studentLoginAction(formData)
-        : await staffGateLoginAction(formData);
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          username: formData.get('username'),
+          password: formData.get('password'),
+          loginType: tab,
+        }),
+      });
 
-      if (res?.error) {
-        setError(res.error);
+      const res = await response.json();
+
+      if (!response.ok || res?.error) {
+        setError(res?.error || 'Invalid credentials.');
         setLoading(false);
-      } else if (res?.success && res?.redirectUrl) {
-        window.location.assign(res.redirectUrl);
+      } else if (res?.success) {
+        window.location.assign('/portal');
       } else {
         setError('Unexpected response from authentication server.');
         setLoading(false);
