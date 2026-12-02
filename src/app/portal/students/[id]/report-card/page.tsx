@@ -3,11 +3,43 @@ import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { Role } from '@prisma/client';
-import Image from 'next/image';
 import { PrintReportButton } from '@/components/print-report-button';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 
 export const instant = false;
+
+/**
+ * Official Phronesis College Grading Scale:
+ * 80-100: A | 70-79: B | 60-69: C | 50-59: D | 45-49: E | 0-44: U
+ */
+function calculatePhronesisGrade(percentage: number): string {
+  const score = Math.round(percentage);
+  if (score >= 80) return 'A';
+  if (score >= 70) return 'B';
+  if (score >= 60) return 'C';
+  if (score >= 50) return 'D';
+  if (score >= 45) return 'E';
+  return 'U';
+}
+
+function generateOverallRemark(average: number): string {
+  if (average >= 80) {
+    return 'An exceptional academic performance demonstrating mastery, discipline, and diligence across all subjects.';
+  }
+  if (average >= 70) {
+    return 'Commendable academic attainment with strong understanding across the curriculum. Keep up the high standard.';
+  }
+  if (average >= 60) {
+    return 'A solid and steady performance. Continued focus and revision will unlock even higher distinction grades.';
+  }
+  if (average >= 50) {
+    return 'Satisfactory progress achieved. Greater consistency in coursework and exam preparation is encouraged.';
+  }
+  if (average >= 45) {
+    return 'Borderline attainment. Dedicated extra study and consultation with subject teachers is strongly advised.';
+  }
+  return 'Shows potential for growth and is encouraged to keep striving for progress with confidence and determination.';
+}
 
 export default async function StudentReportCardPage({
   params,
@@ -27,7 +59,6 @@ export default async function StudentReportCardPage({
     redirect('/portal/academics');
   }
 
-  // Fetch student, enrolment, marks (published or preview), and invoices
   const student = await prisma.student.findUnique({
     where: { id: studentId },
     include: {
@@ -37,10 +68,11 @@ export default async function StudentReportCardPage({
         take: 1,
       },
       examMarks: {
-        where: session.role === Role.STUDENT ? { status: 'PUBLISHED' } : undefined,
         include: {
           subject: true,
-          exam: true,
+          exam: {
+            include: { term: true },
+          },
         },
         orderBy: { subject: { name: 'asc' } },
       },
@@ -55,256 +87,284 @@ export default async function StudentReportCardPage({
     redirect('/portal/students');
   }
 
-  const currentClass = student.enrolments[0]?.schoolClass.name || 'Form 1A';
-  const currentForm = student.enrolments[0]?.schoolClass.formLevel || 1;
+  const currentClass = student.enrolments[0]?.schoolClass.name || 'ZJC';
+  const academicYear = student.enrolments[0]?.academicYear || 2026;
+  const activeExam = student.examMarks[0]?.exam;
   const latestInvoice = student.invoices[0];
   const isFeeSettled = (latestInvoice?.balance ?? 0) <= 0;
 
-  // Performance calculations
-  const totalMarks = student.examMarks.length;
-  const averagePercentage =
-    totalMarks > 0
-      ? (
-          student.examMarks.reduce((sum, m) => sum + m.percentage, 0) /
-          totalMarks
-        ).toFixed(1)
-      : '0.0';
+  const subjectCount = student.examMarks.length;
+  const totalMarksObtained = student.examMarks.reduce((sum, m) => sum + Math.round(m.mark), 0);
+  const totalMaxMarks = student.examMarks.reduce((sum, m) => sum + Math.round(m.maxMark || 100), 0);
 
-  const distinctions = student.examMarks.filter((m) => m.gradeLetter === 'A').length;
-  const credits = student.examMarks.filter((m) => m.gradeLetter === 'B').length;
-  const passes = student.examMarks.filter((m) => m.gradeLetter === 'C').length;
+  const averagePercentage =
+    subjectCount > 0
+      ? Math.round(
+          student.examMarks.reduce((sum, m) => sum + m.percentage, 0) / subjectCount
+        )
+      : 0;
+
+  const overallGrade = calculatePhronesisGrade(averagePercentage);
+  const overallRemark = generateOverallRemark(averagePercentage);
+
+  const gradeKey = [
+    { range: '80-100', grade: 'A' },
+    { range: '70-79', grade: 'B' },
+    { range: '60-69', grade: 'C' },
+    { range: '50-59', grade: 'D' },
+    { range: '45-49', grade: 'E' },
+    { range: '0-44', grade: 'U' },
+  ];
 
   return (
-    <div className="space-y-6 print:space-y-0">
-      {/* On-screen action bar (hidden when printing) */}
-      <div className="print:hidden mx-auto max-w-[210mm] bg-white px-5 py-4 rounded-lg border border-slate-200 border-l-4 border-l-navy-900 shadow-sm flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <span className="text-xs text-slate-500 block">Terminal report</span>
-          <h1 className="text-base font-semibold text-navy-900 truncate">
-            {student.firstName} {student.lastName}{' '}
-            <span className="font-normal text-slate-500">({student.studentNumber})</span>
+    <div className="space-y-6">
+      {/* Screen-Only Action Bar */}
+      <div className="print:hidden bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+            Official Examination Report Card
+          </span>
+          <h1 className="text-base font-bold text-[#0f1e36]">
+            {student.firstName} {student.lastName} ({student.studentNumber.toUpperCase()})
           </h1>
         </div>
-        <PrintReportButton />
+        <div className="flex items-center space-x-3">
+          <PrintReportButton />
+        </div>
       </div>
 
-      {/* Official A4 sheet */}
-      <div className="mx-auto w-full max-w-[210mm] bg-white text-navy-900 shadow-lg ring-1 ring-slate-200 print:shadow-none print:ring-0 print:max-w-none print:w-[210mm] print:h-[296mm] print:overflow-hidden print:break-inside-avoid">
-        {/* Outer navy frame with an inner hairline frame */}
-        <div className="relative m-0 border-[3px] border-navy-900 p-3 sm:p-5 print:m-[8mm] print:h-[calc(296mm-16mm)] print:p-[5mm]">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-[5px] border border-navy-300"
-          />
-
-          <div className="relative flex h-full flex-col">
-            {/* Masthead: centred crest, school name, accreditation */}
-            <header className="flex flex-col items-center text-center pb-4 border-b-2 border-navy-900">
-              <Image
+      {/* Printable A4 Report Card Sheet */}
+      <div className="bg-white mx-auto max-w-3xl p-8 sm:p-12 rounded-2xl border border-slate-300 shadow-md print:shadow-none print:border-none print:p-2 print:max-w-none text-[#0f1e36] font-sans">
+        
+        {/* Top Crest & School Header */}
+        <div className="text-center border-b-2 border-[#0f1e36] pb-5 mb-6 space-y-2">
+          <div className="flex justify-center">
+            <div className="h-20 w-20 rounded-2xl bg-[#091322] p-2 flex items-center justify-center shadow-xs">
+              <img
                 src="/logo.svg"
-                alt="Phronesis Secondary School crest"
-                width={72}
-                height={72}
-                className="h-[72px] w-[72px] object-contain"
-                priority
+                alt="Phronesis College Crest"
+                className="h-16 w-16 object-contain"
               />
-              <h2 className="mt-2 font-serif text-2xl sm:text-[28px] font-bold uppercase tracking-[0.08em] text-navy-900 leading-tight">
-                Phronesis Secondary School
-              </h2>
-              <p className="mt-0.5 font-serif text-sm italic text-navy-700">
-                Excellence • Integrity • Wisdom
-              </p>
-              <p className="mt-1.5 text-[11px] text-slate-600">
-                Ministry of Primary & Secondary Education • ZIMSEC Examination Centre #7042
-              </p>
-              <p className="text-[10px] text-slate-500">
-                Harare, Zimbabwe • registrar@phronesis.ac.zw • +263 (0242) 700000
-              </p>
-            </header>
-
-            {/* Report title band */}
-            <div className="mt-3 flex items-center justify-between bg-navy-900 px-4 py-2 text-white">
-              <span className="font-serif text-base tracking-wide">Official Terminal Report</span>
-              <span className="text-xs text-navy-200">Term 1 • 2026 Session</span>
             </div>
-
-            {/* Candidate details */}
-            <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-x-4 gap-y-3 bg-slate-100 px-4 py-3 text-xs border border-slate-200">
-              <div>
-                <dt className="text-[11px] text-slate-500">Candidate</dt>
-                <dd className="mt-0.5 text-sm font-semibold text-navy-900">
-                  {student.firstName} {student.lastName}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] text-slate-500">Candidate ID</dt>
-                <dd className="mt-0.5 font-mono text-sm font-semibold text-navy-700">
-                  {student.studentNumber}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] text-slate-500">Class</dt>
-                <dd className="mt-0.5 text-sm font-semibold text-slate-800">
-                  {currentClass} (Form {currentForm})
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] text-slate-500">Enrolment status</dt>
-                <dd className="mt-0.5 text-sm font-semibold text-navy-900 capitalize">
-                  {String(student.status).toLowerCase()}
-                </dd>
-              </div>
-            </dl>
-
-            {/* Marks table */}
-            <section className="mt-4" aria-labelledby="marks-heading">
-              <div className="mb-1.5 flex items-baseline justify-between">
-                <h3 id="marks-heading" className="font-serif text-sm font-bold text-navy-900">
-                  Terminal assessment marks
-                </h3>
-                <span className="text-[10px] text-slate-500">
-                  Graded to ZIMSEC secondary standards
-                </span>
-              </div>
-
-              <div className="overflow-x-auto print:overflow-visible">
-                <table className="w-full min-w-[520px] print:min-w-0 border-collapse text-left text-xs border border-navy-900">
-                  <thead>
-                    <tr className="bg-navy-900 text-white text-[11px] font-semibold">
-                      <th scope="col" className="px-3 py-2 border-r border-navy-700">Subject</th>
-                      <th scope="col" className="px-3 py-2 border-r border-navy-700 text-center w-20">Score</th>
-                      <th scope="col" className="px-3 py-2 border-r border-navy-700 text-center w-16">%</th>
-                      <th scope="col" className="px-3 py-2 border-r border-navy-700 text-center w-16">Grade</th>
-                      <th scope="col" className="px-3 py-2">Teacher comment</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {student.examMarks.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="px-3 py-8 text-center text-slate-500 italic">
-                          No examination results published for this reporting cycle.
-                        </td>
-                      </tr>
-                    ) : (
-                      student.examMarks.map((m) => (
-                        <tr key={m.id} className="odd:bg-white even:bg-slate-50 border-t border-slate-200">
-                          <td className="px-3 py-2 print:py-1.5 border-r border-slate-200 font-semibold text-slate-900">
-                            {m.subject.name}{' '}
-                            <span className="font-mono text-[10px] font-normal text-slate-500">[{m.subject.code}]</span>
-                          </td>
-                          <td className="px-3 py-2 print:py-1.5 border-r border-slate-200 text-center font-mono tabular-nums">
-                            {m.mark}/{m.maxMark}
-                          </td>
-                          <td className="px-3 py-2 print:py-1.5 border-r border-slate-200 text-center font-mono font-semibold tabular-nums text-navy-900">
-                            {m.percentage}%
-                          </td>
-                          <td className="px-3 py-2 print:py-1.5 border-r border-slate-200 text-center text-sm font-bold">
-                            <span
-                              className={
-                                m.gradeLetter === 'A'
-                                  ? 'text-success'
-                                  : m.gradeLetter === 'B'
-                                    ? 'text-navy-700'
-                                    : m.gradeLetter === 'C'
-                                      ? 'text-warning'
-                                      : 'text-slate-600'
-                              }
-                            >
-                              {m.gradeLetter || 'U'}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2 print:py-1.5 text-[11px] italic text-slate-600">
-                            {m.teacherNotes || 'Consistently applied effort throughout the term.'}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            {/* Summary figures */}
-            <dl className="mt-4 grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 divide-x divide-slate-300 border border-slate-300 bg-slate-100 text-center">
-              <div className="py-2.5">
-                <dt className="text-[11px] text-slate-500">Overall average</dt>
-                <dd className="mt-0.5 text-lg font-bold tabular-nums text-navy-900">{averagePercentage}%</dd>
-              </div>
-              <div className="py-2.5">
-                <dt className="text-[11px] text-slate-500">Grade A (distinction)</dt>
-                <dd className="mt-0.5 text-lg font-bold tabular-nums text-success">{distinctions}</dd>
-              </div>
-              <div className="py-2.5">
-                <dt className="text-[11px] text-slate-500">Grade B (credit)</dt>
-                <dd className="mt-0.5 text-lg font-bold tabular-nums text-navy-700">{credits}</dd>
-              </div>
-              <div className="py-2.5">
-                <dt className="text-[11px] text-slate-500">Grade C (pass)</dt>
-                <dd className="mt-0.5 text-lg font-bold tabular-nums text-warning">{passes}</dd>
-              </div>
-            </dl>
-
-            {/* Remarks */}
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 text-xs">
-              <div className="border border-slate-300 border-l-4 border-l-navy-900 bg-white p-3">
-                <span className="block text-[11px] font-semibold text-slate-500">Class teacher remarks</span>
-                <p className="mt-1 font-serif italic leading-relaxed text-slate-800">
-                  {Number(averagePercentage) >= 70
-                    ? `${student.firstName} exhibits high academic initiative, self-motivation, and disciplined focus. An outstanding terminal performance.`
-                    : `${student.firstName} has made steady academic progress. Consistent revision and targeted tutorial attendance will yield even greater results next term.`}
-                </p>
-              </div>
-
-              <div className="border border-slate-300 border-l-4 border-l-navy-900 bg-white p-3">
-                <span className="block text-[11px] font-semibold text-slate-500">Head of school remarks</span>
-                <p className="mt-1 font-serif italic leading-relaxed text-slate-800">
-                  Commendable effort. Cleared in good academic standing for the upcoming academic session.
-                </p>
-              </div>
-            </div>
-
-            {/* Endorsements and Bursar stamp */}
-            <footer className="mt-auto pt-5">
-              <div className="grid grid-cols-3 gap-6 border-t-2 border-navy-900 pt-4 text-center text-xs">
-                <div>
-                  <div className="flex h-10 items-end justify-center border-b border-slate-500 pb-1 font-serif text-sm italic text-slate-700">
-                    M. Chidzero
-                  </div>
-                  <span className="mt-1.5 block text-[11px] text-slate-600">Class teacher</span>
-                </div>
-
-                <div>
-                  <div className="flex h-10 items-end justify-center border-b border-slate-500 pb-1 font-serif text-sm italic text-slate-700">
-                    Dr. E. Sibanda
-                  </div>
-                  <span className="mt-1.5 block text-[11px] text-slate-600">Headmaster</span>
-                </div>
-
-                <div className="flex flex-col items-center justify-end">
-                  <div
-                    className={`w-full -rotate-2 rounded-md border-4 border-double px-2 py-2 text-[11px] font-bold uppercase tracking-wider ${
-                      isFeeSettled
-                        ? 'border-success bg-success-soft text-success'
-                        : 'border-warning bg-warning-soft text-warning'
-                    }`}
-                  >
-                    {isFeeSettled ? (
-                      <div className="flex items-center justify-center gap-1.5">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>BURSAR CLEARED</span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-center gap-1.5">
-                        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>ARREARS: ${latestInvoice?.balance.toFixed(2)}</span>
-                      </div>
-                    )}
-                  </div>
-                  <span className="mt-1.5 block text-[11px] text-slate-600">Bursar</span>
-                </div>
-              </div>
-            </footer>
           </div>
+          <div>
+            <h2 className="text-2xl font-serif font-black tracking-wide uppercase text-[#0f1e36]">
+              PHRONESIS COLLEGE
+            </h2>
+            <p className="text-xs font-semibold italic text-slate-600 tracking-wider uppercase">
+              Knowledge and Wisdom
+            </p>
+          </div>
+          <div className="pt-2">
+            <span className="inline-block bg-[#0f1e36] text-white text-xs font-bold uppercase tracking-widest px-5 py-1.5 rounded">
+              {activeExam?.title ? `${activeExam.title} — Report Card` : 'Examination Report Card'}
+            </span>
+          </div>
+        </div>
+
+        {/* Student Identification Grid */}
+        <div className="border border-slate-300 rounded-lg overflow-hidden mb-6 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-300">
+            <div className="p-3 bg-slate-50/70">
+              <span className="block text-[10px] font-bold uppercase text-slate-500">Student Name</span>
+              <span className="font-bold text-sm text-[#0f1e36]">
+                {student.firstName} {student.lastName}
+              </span>
+            </div>
+            <div className="p-3 bg-slate-50/70">
+              <span className="block text-[10px] font-bold uppercase text-slate-500">Student ID</span>
+              <span className="font-mono font-bold text-sm text-[#0f1e36] uppercase">
+                {student.studentNumber}
+              </span>
+            </div>
+            <div className="p-3 bg-slate-50/70 col-span-2 sm:col-span-1">
+              <span className="block text-[10px] font-bold uppercase text-slate-500">Class</span>
+              <span className="font-bold text-sm text-[#0f1e36]">{currentClass}</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 divide-x divide-slate-300 border-t border-slate-300">
+            <div className="p-3">
+              <span className="block text-[10px] font-bold uppercase text-slate-500">Academic Year</span>
+              <span className="font-bold text-slate-900">
+                {academicYear}-{academicYear + 1}
+              </span>
+            </div>
+            <div className="p-3">
+              <span className="block text-[10px] font-bold uppercase text-slate-500">Term</span>
+              <span className="font-bold text-slate-900">
+                {activeExam?.term?.name || 'Third Term (End of Year)'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Subjects, Marks Obtained & Grade Table */}
+        <div className="mb-6">
+          <table className="w-full text-left text-xs border border-slate-400 border-collapse">
+            <thead>
+              <tr className="bg-[#0f1e36] text-white font-bold uppercase tracking-wider text-[11px]">
+                <th className="p-3 border-r border-slate-500">SUBJECTS</th>
+                <th className="p-3 border-r border-slate-500 text-center w-36">MARKS OBTAINED</th>
+                <th className="p-3 text-center w-24">GRADE</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-300">
+              {student.examMarks.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="p-6 text-center text-slate-400">
+                    No examination marks recorded for this term yet.
+                  </td>
+                </tr>
+              ) : (
+                student.examMarks.map((m) => {
+                  const computedGrade = calculatePhronesisGrade(m.percentage);
+                  return (
+                    <tr key={m.id} className="odd:bg-white even:bg-slate-50/60">
+                      <td className="p-2.5 px-3 border-r border-slate-300 font-semibold text-slate-900">
+                        {m.subject.name}
+                      </td>
+                      <td className="p-2.5 border-r border-slate-300 text-center font-mono font-bold text-slate-900">
+                        {Math.round(m.mark)}
+                      </td>
+                      <td className="p-2.5 text-center font-mono font-black text-sm">
+                        <span
+                          className={
+                            computedGrade === 'A'
+                              ? 'text-emerald-700'
+                              : computedGrade === 'B'
+                              ? 'text-blue-800'
+                              : computedGrade === 'C'
+                              ? 'text-slate-900'
+                              : computedGrade === 'U'
+                              ? 'text-rose-700'
+                              : 'text-amber-700'
+                          }
+                        >
+                          {computedGrade}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Summary Block */}
+        <div className="mb-6">
+          <table className="w-full text-xs border border-slate-400 border-collapse">
+            <thead>
+              <tr className="bg-slate-200 border-b border-slate-400">
+                <th colSpan={2} className="p-2 px-3 text-left font-black uppercase tracking-wider text-[#0f1e36]">
+                  SUMMARY
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-300">
+              <tr>
+                <td className="p-2.5 px-3 font-bold text-slate-700 border-r border-slate-300 w-1/2">
+                  Total Marks
+                </td>
+                <td className="p-2.5 px-3 font-mono font-black text-slate-900">
+                  {totalMarksObtained}/{totalMaxMarks > 0 ? totalMaxMarks : 700}
+                </td>
+              </tr>
+              <tr>
+                <td className="p-2.5 px-3 font-bold text-slate-700 border-r border-slate-300">
+                  Average Percentage
+                </td>
+                <td className="p-2.5 px-3 font-mono font-black text-slate-900">
+                  {averagePercentage}%
+                </td>
+              </tr>
+              <tr>
+                <td className="p-2.5 px-3 font-bold text-slate-700 border-r border-slate-300">
+                  Overall Grade
+                </td>
+                <td className="p-2.5 px-3 font-mono font-black text-base text-[#0f1e36]">
+                  {overallGrade}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Remarks Section */}
+        <div className="border border-slate-400 rounded-lg p-3.5 mb-6 bg-slate-50/60">
+          <span className="block text-[11px] font-black uppercase tracking-wider text-[#0f1e36] mb-1">
+            REMARKS
+          </span>
+          <p className="text-xs text-slate-800 leading-relaxed font-medium">
+            {overallRemark}
+          </p>
+        </div>
+
+        {/* Grade Key Table */}
+        <div className="mb-8">
+          <table className="w-full text-center text-xs border border-slate-400 border-collapse font-mono">
+            <tbody>
+              <tr className="bg-slate-100 border-b border-slate-400 font-bold text-slate-700">
+                <td rowSpan={2} className="p-2 border-r border-slate-400 font-sans font-black uppercase text-[#0f1e36] w-24">
+                  GRADE<br />KEY
+                </td>
+                {gradeKey.map((item) => (
+                  <td key={item.range} className="p-1.5 border-r border-slate-300 last:border-r-0">
+                    {item.range}
+                  </td>
+                ))}
+              </tr>
+              <tr className="bg-white font-black text-[#0f1e36]">
+                {gradeKey.map((item) => (
+                  <td key={item.grade} className="p-1.5 border-r border-slate-300 last:border-r-0">
+                    {item.grade}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Official Signatures & Bursar Status */}
+        <div className="pt-6 border-t border-slate-300 grid grid-cols-3 gap-6 text-xs text-center">
+          <div className="space-y-2">
+            <div className="border-b border-slate-500 h-10" />
+            <span className="font-bold text-slate-700 block text-[11px]">
+              Class Teacher&apos;s signature
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            <div className="border-b border-slate-500 h-10" />
+            <span className="font-bold text-slate-700 block text-[11px]">
+              Head of Department
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            <div className="border-b border-slate-500 h-10" />
+            <span className="font-bold text-slate-700 block text-[11px]">
+              Principal
+            </span>
+          </div>
+        </div>
+
+        {/* Subtle Fee Clearance Footer */}
+        <div className="mt-6 pt-3 border-t border-dashed border-slate-200 flex items-center justify-between text-[10px] text-slate-500 font-mono">
+          <span>PHRONESIS COLLEGE • HARARE</span>
+          <span className={`inline-flex items-center gap-1 font-bold ${isFeeSettled ? 'text-emerald-700' : 'text-amber-700'}`}>
+            {isFeeSettled ? (
+              <>
+                <CheckCircle2 className="h-3 w-3" />
+                <span>ACCOUNTS CLEARED</span>
+              </>
+            ) : (
+              <>
+                <AlertCircle className="h-3 w-3" />
+                <span>FEE BALANCE: ${latestInvoice?.balance.toFixed(2)}</span>
+              </>
+            )}
+          </span>
         </div>
       </div>
     </div>

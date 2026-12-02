@@ -6,11 +6,13 @@ import { Role, ResultStatus } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 
 // Zimbabwean ZIMSEC Standard Grade Boundaries (internal helper)
-function calculateZimsecGrade(percentage: number): string {
-  if (percentage >= 75) return 'A';
-  if (percentage >= 65) return 'B';
-  if (percentage >= 50) return 'C';
-  if (percentage >= 40) return 'D';
+function calculateGrade(percentage: number): string {
+  const score = Math.round(percentage);
+  if (score >= 80) return 'A';
+  if (score >= 70) return 'B';
+  if (score >= 60) return 'C';
+  if (score >= 50) return 'D';
+  if (score >= 45) return 'E';
   return 'U';
 }
 
@@ -40,7 +42,7 @@ export async function saveExamMarkAction(input: SaveMarkInput) {
     }
 
     const percentage = Number(((mark / maxMark) * 100).toFixed(1));
-    const gradeLetter = calculateZimsecGrade(percentage);
+    const gradeLetter = calculateGrade(percentage);
 
     const record = await prisma.examMark.upsert({
       where: {
