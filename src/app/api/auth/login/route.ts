@@ -76,9 +76,11 @@ export async function POST(request: Request) {
       redirectUrl: '/portal',
     });
 
+   const isHttps = request.url.startsWith('https://');
+
     response.cookies.set('session', token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttps,
       sameSite: 'lax',
       path: '/',
       maxAge: 60 * 60 * 24 * 7,

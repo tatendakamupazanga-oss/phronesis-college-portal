@@ -1,11 +1,8 @@
-import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
+import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { PortalSidebar } from '@/components/portal-sidebar';
 import { PortalHeader } from '@/components/portal-header';
-
-// Allow dynamic blocking route for Next.js 16 authenticated portal layout
-export const instant = false;
 
 export default async function PortalLayout({
   children,
