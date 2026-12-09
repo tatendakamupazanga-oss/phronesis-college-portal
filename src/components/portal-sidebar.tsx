@@ -81,7 +81,6 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
 
   return (
     <aside className="w-full md:w-64 bg-[#091322] text-slate-200 flex flex-col shrink-0 border-r border-white/10 md:min-h-screen">
-      {/* Brand Header */}
       <div className="p-6 border-b border-white/10 flex items-center gap-3">
         <div className="h-10 w-10 rounded-xl bg-white p-1 flex items-center justify-center shrink-0">
           <Image
@@ -103,7 +102,6 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
         </div>
       </div>
 
-      {/* Nav Items */}
       <nav className="p-4 space-y-1.5 flex-1 text-xs font-semibold overflow-y-auto">
         {navItems
           .filter((item) => item.show)
@@ -115,6 +113,7 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-xs'
@@ -128,7 +127,6 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
           })}
       </nav>
 
-      {/* User Status Bar & Logout */}
       <div className="p-4 border-t border-white/10 flex items-center justify-between bg-[#070f1c]">
         <div className="overflow-hidden pr-2">
           <p className="text-xs font-bold text-white truncate font-mono uppercase">
@@ -138,13 +136,13 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
             {session.role.toLowerCase()}
           </p>
         </div>
-        <Link
+        <a
           href="/api/auth/logout"
           className="p-2 rounded-lg hover:bg-white/10 text-slate-400 hover:text-red-400 transition"
           title="Sign out of portal"
         >
           <LogOut className="h-4 w-4" />
-        </Link>
+        </a>
       </div>
     </aside>
   );
