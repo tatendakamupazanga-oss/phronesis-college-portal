@@ -1,13 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Lock, User, AlertCircle, Loader2, ArrowLeft } from 'lucide-react';
 
 export default function UnifiedLoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,8 +20,9 @@ export default function UnifiedLoginPage() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
-          username: username.trim().toLowerCase(),
+          username: username.trim(),
           password,
         }),
       });
@@ -36,8 +35,8 @@ export default function UnifiedLoginPage() {
         return;
       }
 
-      router.push('/portal');
-      router.refresh();
+      // Full browser navigation ensures the newly set httpOnly session cookie is sent on all subsequent requests
+      window.location.href = data.redirectUrl || '/portal';
     } catch {
       setError('Unable to reach the authentication server. Please try again.');
       setLoading(false);
@@ -56,7 +55,6 @@ export default function UnifiedLoginPage() {
         </Link>
 
         <div className="bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
-          {/* Crest & Motto Header */}
           <div className="bg-[#0f1e36] text-white p-8 text-center space-y-3">
             <div className="h-16 w-16 rounded-2xl bg-white p-1.5 mx-auto flex items-center justify-center shadow-sm">
               <Image
@@ -78,7 +76,6 @@ export default function UnifiedLoginPage() {
             </div>
           </div>
 
-          {/* Clean Login Form */}
           <form onSubmit={handleSubmit} className="p-8 space-y-5 text-xs">
             {error && (
               <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2">

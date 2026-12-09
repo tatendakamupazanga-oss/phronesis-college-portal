@@ -2,15 +2,16 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { SignJWT } from 'jose';
 import * as bcrypt from 'bcryptjs';
-import { Role } from '@prisma/client';
 
-const rawSecret = (process.env.SESSION_SECRET || 'phronesis-secure-jwt-secret-key-32chars-min').trim();
+const rawSecret = (
+  process.env.SESSION_SECRET || 'phronesis-secure-jwt-secret-key-32chars-min'
+).trim();
 const SECRET_KEY = new TextEncoder().encode(rawSecret);
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { username, password, loginType } = body;
+    const { username, password } = body;
 
     if (!username || !password) {
       return NextResponse.json(
@@ -40,20 +41,6 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: 'Invalid credentials or inactive account.' },
         { status: 401 }
-      );
-    }
-
-    if (loginType === 'student' && user.role !== Role.STUDENT) {
-      return NextResponse.json(
-        { error: 'Please use the Faculty & Staff tab to sign in.' },
-        { status: 403 }
-      );
-    }
-
-    if (loginType === 'staff' && user.role === Role.STUDENT) {
-      return NextResponse.json(
-        { error: 'Access unauthorized. Please use the Student & Parent tab.' },
-        { status: 403 }
       );
     }
 
