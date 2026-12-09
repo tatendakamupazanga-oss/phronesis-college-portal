@@ -42,23 +42,37 @@ enum ResultStatus {
   PUBLISHED
 }
 
+enum AssessmentCategory {
+  ASSIGNMENT
+  IN_CLASS
+  PROGRESS_CHECK
+  END_OF_TERM
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
 // -------------------------------------------------------------
 // USER & RBAC
 // -------------------------------------------------------------
 
 model User {
-  id           String     @id @default(uuid())
-  username     String     @unique
-  email        String?    @unique
+  id           String   @id @default(uuid())
+  username     String   @unique
+  email        String?  @unique
   passwordHash String
-  role         Role       @default(STUDENT)
-  isActive     Boolean    @default(true)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @default(now()) @updatedAt
+  role         Role     @default(STUDENT)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
 
-  student      Student?
-  staff        Staff?
-  auditLogs    AuditLog[]
+  student   Student?
+  staff     Staff?
+  auditLogs AuditLog[]
 }
 
 model Student {
@@ -66,37 +80,46 @@ model Student {
   studentNumber String        @unique
   firstName     String
   lastName      String
+  gender        String        @default("MALE")
   dateOfBirth   DateTime
-  admissionYear Int           @default(2027)
+  guardianName  String?
+  guardianPhone String?
+  address       String?
+  admissionYear Int
   status        StudentStatus @default(ENROLLED)
-  userId        String?       @unique
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @default(now()) @updatedAt
 
-  user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-  enrolments    Enrolment[]
-  examMarks     ExamMark[]
-  invoices      Invoice[]
-  bookLoans     BookLoan[]
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String @unique
+
+  enrolments  Enrolment[]
+  examMarks   ExamMark[]
+  invoices    Invoice[]
+  bookLoans   BookLoan[]
+  attendances AttendanceRecord[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([studentNumber])
 }
 
 model Staff {
-  id                  String               @id @default(uuid())
-  staffNumber         String               @unique
-  firstName           String
-  lastName            String
-  department          String?
-  userId              String?              @unique
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @default(now()) @updatedAt
+  id                String               @id @default(uuid())
+  staffNumber       String               @unique
+  firstName         String
+  lastName          String
+  nationalId        String?
+  phone             String?
+  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String               @unique
+  teachingClasses   TeachingAssignment[]
+  formClasses       SchoolClass[]        @relation("FormTeacher")
+  markedAttendances AttendanceRecord[]
+  bookLoans         BookLoan[]
+  createdAuditLogs  AuditLog[]
 
-  user                User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
-  teachingAssignments TeachingAssignment[]
-  bookLoans           BookLoan[]
-
-  @@index([staffNumber])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // -------------------------------------------------------------
@@ -104,43 +127,67 @@ model Staff {
 // -------------------------------------------------------------
 
 model AcademicYear {
-  id            String         @id @default(uuid())
-  year          Int            @unique
-  isCurrent     Boolean        @default(false)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @default(now()) @updatedAt
+  id        String   @id @default(uuid())
+  year      Int      @unique
+  isCurrent Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
   terms         Term[]
   feeStructures FeeStructure[]
 }
 
 model Term {
-  id             String         @id @default(uuid())
-  name           String         @default("Term 1")
+  id             String             @id @default(uuid())
   termNumber     Int
-  academicYearId String
   startDate      DateTime
   endDate        DateTime
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @default(now()) @updatedAt
-
-  academicYear   AcademicYear   @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  isCurrent      Boolean            @default(false)
+  isClosed       Boolean            @default(false)
+  academicYear   AcademicYear       @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  academicYearId String
   exams          Exam[]
   invoices       Invoice[]
   feeStructures  FeeStructure[]
+  attendances    AttendanceRecord[]
 
   @@unique([academicYearId, termNumber])
 }
 
 model SchoolClass {
-  id                  String               @id @default(uuid())
-  name                String
-  formLevel           Int
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @default(now()) @updatedAt
+  id            String               @id @default(uuid())
+  formLevel     Int
+  name          String
+  formTeacher   Staff?               @relation("FormTeacher", fields: [formTeacherId], references: [id], onDelete: SetNull)
+  formTeacherId String?
+  enrolments    Enrolment[]
+  teachingStaff TeachingAssignment[]
+  attendances   AttendanceRecord[]
 
-  enrolments          Enrolment[]
-  teachingAssignments TeachingAssignment[]
+  @@unique([formLevel, name])
+}
+
+model AttendanceRecord {
+  id      String           @id @default(uuid())
+  date    DateTime         @db.Date
+  status  AttendanceStatus @default(PRESENT)
+  remarks String?
+
+  student       Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId     String
+  schoolClass   SchoolClass @relation(fields: [schoolClassId], references: [id], onDelete: Cascade)
+  schoolClassId String
+  term          Term        @relation(fields: [termId], references: [id], onDelete: Cascade)
+  termId        String
+  markedBy      Staff?      @relation(fields: [markedById], references: [id], onDelete: SetNull)
+  markedById    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, date])
+  @@index([schoolClassId, date])
+  @@index([termId, studentId])
 }
 
 model Subject {
@@ -151,20 +198,20 @@ model Subject {
   formLevel           Int?
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @default(now()) @updatedAt
-  resources       LearningResource[]
+  resources           LearningResource[]
   teachingAssignments TeachingAssignment[]
   examMarks           ExamMark[]
 }
 
 model Enrolment {
-  id            String      @id @default(uuid())
+  id            String   @id @default(uuid())
   studentId     String
   schoolClassId String
   academicYear  Int
-  createdAt     DateTime    @default(now())
+  createdAt     DateTime @default(now())
 
-  student       Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  schoolClass   SchoolClass @relation(fields: [schoolClassId], references: [id], onDelete: Cascade)
+  student     Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  schoolClass SchoolClass @relation(fields: [schoolClassId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, academicYear])
   @@index([studentId])
@@ -172,16 +219,16 @@ model Enrolment {
 }
 
 model TeachingAssignment {
-  id            String      @id @default(uuid())
+  id            String   @id @default(uuid())
   staffId       String
   schoolClassId String
   subjectId     String
   academicYear  Int
-  createdAt     DateTime    @default(now())
+  createdAt     DateTime @default(now())
 
-  staff         Staff       @relation(fields: [staffId], references: [id], onDelete: Cascade)
-  schoolClass   SchoolClass @relation(fields: [schoolClassId], references: [id], onDelete: Cascade)
-  subject       Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  staff       Staff       @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  schoolClass SchoolClass @relation(fields: [schoolClassId], references: [id], onDelete: Cascade)
+  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
   @@unique([staffId, schoolClassId, subjectId, academicYear])
 }
@@ -191,40 +238,57 @@ model TeachingAssignment {
 // -------------------------------------------------------------
 
 model Exam {
-  id        String     @id @default(uuid())
+  id        String   @id @default(uuid())
   title     String
   examType  String?
   termId    String
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @default(now()) @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
-  term      Term       @relation(fields: [termId], references: [id], onDelete: Cascade)
-  marks     ExamMark[]
+  term  Term       @relation(fields: [termId], references: [id], onDelete: Cascade)
+  marks ExamMark[]
 
   @@index([termId])
 }
 
 model ExamMark {
-  id           String       @id @default(uuid())
-  examId       String
-  studentId    String
-  subjectId    String
-  mark         Float
-  maxMark      Float        @default(100)
-  percentage   Float
-  gradeLetter  String?
-  teacherNotes String?
-  status       ResultStatus @default(SUBMITTED)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @default(now()) @updatedAt
+  id        String  @id @default(uuid())
+  exam      Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  examId    String
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId String
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subjectId String
 
-  exam         Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
-  student      Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  subject      Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  // Computed weighted totals from AssessmentEntry records
+  courseworkMark Float        @default(0) // Weighted out of 20%
+  examMark       Float        @default(0) // Weighted out of 80%
+  mark           Float        @default(0) // Combined total out of 100%
+  maxMark        Float        @default(100)
+  percentage     Float        @default(0)
+  gradeLetter    String?
+  status         ResultStatus @default(SUBMITTED)
+  teacherNotes   String?
+
+  entries AssessmentEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([examId, studentId, subjectId])
-  @@index([studentId])
-  @@index([subjectId])
+  @@index([status])
+}
+
+model AssessmentEntry {
+  id         String             @id @default(uuid())
+  examMark   ExamMark           @relation(fields: [examMarkId], references: [id], onDelete: Cascade)
+  examMarkId String
+  category   AssessmentCategory
+  title      String // e.g., "Assignment 1", "Progress Check 2", "Paper 1"
+  score      Float // Raw percentage score entered out of 100
+  createdAt  DateTime           @default(now())
+
+  @@index([examMarkId])
 }
 
 // -------------------------------------------------------------
@@ -232,35 +296,35 @@ model ExamMark {
 // -------------------------------------------------------------
 
 model FeeStructure {
-  id             String       @id @default(uuid())
+  id             String   @id @default(uuid())
   academicYearId String
   termId         String
   formLevel      Int
   amount         Float
   description    String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @default(now()) @updatedAt
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
 
-  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
-  term           Term         @relation(fields: [termId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  term         Term         @relation(fields: [termId], references: [id], onDelete: Cascade)
 
   @@unique([academicYearId, termId, formLevel])
 }
 
 model Invoice {
-  id            String        @id @default(uuid())
-  invoiceNumber String        @unique
+  id            String   @id @default(uuid())
+  invoiceNumber String   @unique
   studentId     String
   termId        String
   totalDue      Float
   balance       Float
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @default(now()) @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
 
-  student       Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  term          Term          @relation(fields: [termId], references: [id], onDelete: Cascade)
-  payments      Payment[]
-  items         InvoiceItem[]
+  student  Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  term     Term          @relation(fields: [termId], references: [id], onDelete: Cascade)
+  payments Payment[]
+  items    InvoiceItem[]
 
   @@index([studentId])
   @@index([termId])
@@ -273,22 +337,22 @@ model InvoiceItem {
   amount      Float
   createdAt   DateTime @default(now())
 
-  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId])
 }
 
 model Payment {
-  id          String    @id @default(uuid())
-  receiptNo   String    @unique
+  id          String   @id @default(uuid())
+  receiptNo   String   @unique
   invoiceId   String
   amountPaid  Float
   method      String
   reference   String?
-  paymentDate DateTime  @default(now())
-  createdAt   DateTime  @default(now())
+  paymentDate DateTime @default(now())
+  createdAt   DateTime @default(now())
 
-  invoice     Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId])
 }
@@ -309,15 +373,15 @@ model Book {
 }
 
 model BookCopy {
-  id         String     @id @default(uuid())
-  bookId     String
-  barcode    String     @unique
-  status     String     @default("AVAILABLE")
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @default(now()) @updatedAt
+  id        String   @id @default(uuid())
+  bookId    String
+  barcode   String   @unique
+  status    String   @default("AVAILABLE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
-  book       Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  loans      BookLoan[]
+  book  Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  loans BookLoan[]
 }
 
 model BookLoan {
@@ -332,9 +396,9 @@ model BookLoan {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @default(now()) @updatedAt
 
-  bookCopy   BookCopy  @relation(fields: [bookCopyId], references: [id], onDelete: Cascade)
-  student    Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
-  staff      Staff?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  bookCopy BookCopy @relation(fields: [bookCopyId], references: [id], onDelete: Cascade)
+  student  Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  staff    Staff?   @relation(fields: [staffId], references: [id], onDelete: SetNull)
 }
 
 // -------------------------------------------------------------
@@ -342,47 +406,47 @@ model BookLoan {
 // -------------------------------------------------------------
 
 model Application {
-  id                 String            @id @default(uuid())
-  applicationNo      String            @unique
-  firstName          String
-  lastName           String
-  dateOfBirth        DateTime
-  gender             String
-  targetForm         Int               @default(1)
-  entryYear          Int               @default(2027)
-  chosenCombination  String?
-  previousSchool     String
+  id                String   @id @default(uuid())
+  applicationNo     String   @unique
+  firstName         String
+  lastName          String
+  dateOfBirth       DateTime
+  gender            String
+  targetForm        Int      @default(1)
+  entryYear         Int      @default(2027)
+  chosenCombination String?
+  previousSchool    String
 
   // Form 1 (Grade 7 ZIMSEC 6 Subjects)
-  grade7IndexNo            String?
-  englishUnits                Int?
-  mathUnits                   Int?
-  PhysicalEducationandArtsUnits           Int?
-  ShonaUnits                  Int?
-  scienceandTechnologyUnits   Int?
-  socialScienceUnits          Int?
-  peArtsUnits                 Int?
-  totalUnits                  Int?
+  grade7IndexNo                 String?
+  englishUnits                  Int?
+  mathUnits                     Int?
+  PhysicalEducationandArtsUnits Int?
+  ShonaUnits                    Int?
+  scienceandTechnologyUnits     Int?
+  socialScienceUnits            Int?
+  peArtsUnits                   Int?
+  totalUnits                    Int?
 
   // Forms 2–4 (Previous Term Report)
-  previousClass      String?
-  previousAverage    Float?
-  previousPosition   String?
+  previousClass    String?
+  previousAverage  Float?
+  previousPosition String?
 
   // Forms 5–6 (O-Level Results)
-  oLevelCandidateNo  String?
-  oLevelPassesCount  Int?
+  oLevelCandidateNo   String?
+  oLevelPassesCount   Int?
   oLevelSummaryGrades String?
 
   // Guardian & Status
-  guardianName       String
-  guardianPhone      String
-  guardianEmail      String?
-  guardianAddress    String
-  status             ApplicationStatus @default(PENDING)
-  adminRemarks       String?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  guardianName    String
+  guardianPhone   String
+  guardianEmail   String?
+  guardianAddress String
+  status          ApplicationStatus @default(PENDING)
+  adminRemarks    String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 }
 
 // -------------------------------------------------------------
@@ -391,22 +455,60 @@ model Application {
 model LearningResource {
   id           String   @id @default(uuid())
   title        String
-  resourceType String   // Past Paper, Syllabus, Revision Note, Marking Scheme
-  fileUrl      String
-  formLevel    Int
+  resourceType String // "Exam Paper", "Textbook / E-Book", "Syllabus", "Revision Notes"
+  fileUrl      String // Google Drive link or downloadable file URL
+  formLevel    Int // 1 to 6
   subject      Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   subjectId    String
+  uploadedBy   String? // Staff name
   createdAt    DateTime @default(now())
+
+  @@index([formLevel, subjectId])
+}
+
+enum TransactionDirection {
+  INFLOW
+  OUTFLOW
+}
+
+enum LedgerApprovalStatus {
+  APPROVED
+  PENDING_FINANCE
+  REJECTED
+}
+
+model FinancialTransaction {
+  id              String               @id @default(uuid())
+  voucherNo       String               @unique
+  direction       TransactionDirection // INFLOW (Money In) or OUTFLOW (Money Out)
+  category        String // e.g. "Tuition Fees", "Salaries", "Utilities", "Stationery", "Maintenance"
+  description     String
+  amount          Float
+  paymentMethod   String // "Cash", "EcoCash", "Bank Transfer", "Direct Deposit"
+  reference       String?
+  transactionDate DateTime             @default(now())
+
+  approvalStatus LedgerApprovalStatus @default(APPROVED)
+  recordedByName String
+  recordedByRole Role
+  approvedByName String?
+  approvedAt     DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([direction, approvalStatus])
 }
 
 model AuditLog {
   id        String   @id @default(uuid())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   userId    String?
+  staff     Staff?   @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  staffId   String?
   action    String
   details   String?
+  ipAddress String?
   createdAt DateTime @default(now())
-
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
 }

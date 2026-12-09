@@ -1,8 +1,11 @@
 import { connection } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 import { RegisterStudentDialog } from '@/components/register-student-dialog';
-import { Users, GraduationCap, Search, Filter } from 'lucide-react';
+import { DailyRegisterSheet, RegisterStudentItem } from '@/components/daily-register-sheet';
+import { removeStudentAction } from './actions';
+import { Users, GraduationCap, Search, Filter, Trash2 } from 'lucide-react';
 import { Role, StudentStatus } from '@prisma/client';
 
 export const instant = false;
@@ -16,6 +19,205 @@ export default async function StudentsPage({
   const session = await getSession();
   const { query, form } = await searchParams;
 
+  if (!session || session.role === Role.STUDENT) {
+    redirect('/portal');
+  }
+
+  const isAdmin = session.role === Role.ADMIN;
+  const isTeacher = session.role === Role.TEACHER;
+
+  // Fetch active term for attendance & form overall averages
+  const activeTerm = await prisma.term.findFirst({
+    where: { isCurrent: true },
+    include: { academicYear: true },
+    orderBy: [{ academicYear: { year: 'desc' } }, { termNumber: 'desc' }],
+  });
+
+  // TEACHER VIEW: Form Class Daily Register + Assigned Class Rosters (No Fees, No Unauthorized Slips)
+  if (isTeacher) {
+    const staff = session.staffId
+      ? await prisma.staff.findUnique({
+          where: { id: session.staffId },
+          include: {
+            formClasses: { orderBy: { name: 'asc' } },
+            teachingClasses: {
+              include: { schoolClass: true },
+            },
+          },
+        })
+      : null;
+
+    const formClass = staff?.formClasses[0] || null;
+    const assignedClassIds = Array.from(
+      new Set([
+        ...(staff?.formClasses.map((c) => c.id) || []),
+        ...(staff?.teachingClasses.map((tc) => tc.schoolClassId) || []),
+      ])
+    );
+
+    const [formStudentsRaw, assignedStudentsRaw] = await prisma.$transaction([
+      formClass
+        ? prisma.student.findMany({
+            where: {
+              status: StudentStatus.ENROLLED,
+              enrolments: { some: { schoolClassId: formClass.id } },
+            },
+            include: {
+              examMarks: {
+                where: activeTerm ? { exam: { termId: activeTerm.id } } : undefined,
+                select: { percentage: true },
+              },
+              attendances: {
+                where: activeTerm ? { termId: activeTerm.id } : undefined,
+                select: { date: true, status: true },
+              },
+            },
+            orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+          })
+        : prisma.student.findMany({ where: { id: 'none' } }),
+      assignedClassIds.length > 0
+        ? prisma.student.findMany({
+            where: {
+              status: StudentStatus.ENROLLED,
+              enrolments: { some: { schoolClassId: { in: assignedClassIds } } },
+            },
+            include: {
+              enrolments: {
+                include: { schoolClass: true },
+                orderBy: { academicYear: 'desc' },
+                take: 1,
+              },
+            },
+            orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+          })
+        : prisma.student.findMany({ where: { id: 'none' } }),
+    ]);
+
+    const registerStudents: RegisterStudentItem[] = (formStudentsRaw as any[]).map((st) => {
+      const marks = st.examMarks || [];
+      const overallTermPercentage =
+        marks.length > 0
+          ? marks.reduce((sum: number, m: { percentage: number }) => sum + m.percentage, 0) /
+            marks.length
+          : null;
+
+      const atts = st.attendances || [];
+      const attendanceByDate: Record<string, any> = {};
+      let termPresentDays = 0;
+
+      for (const a of atts) {
+        const dKey = new Date(a.date).toISOString().slice(0, 10);
+        attendanceByDate[dKey] = a.status;
+        if (a.status === 'PRESENT' || a.status === 'LATE') {
+          termPresentDays++;
+        }
+      }
+
+      return {
+        id: st.id,
+        studentNumber: st.studentNumber,
+        firstName: st.firstName,
+        lastName: st.lastName,
+        gender: st.gender || 'MALE',
+        dateOfBirth: new Date(st.dateOfBirth).toISOString().slice(0, 10),
+        guardianName: st.guardianName || null,
+        guardianPhone: st.guardianPhone || null,
+        address: st.address || null,
+        overallTermPercentage,
+        termPresentDays,
+        termTotalDays: atts.length,
+        attendanceByDate,
+      };
+    });
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    return (
+      <div className="space-y-6 font-sans">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="flex items-center gap-2">
+            <Users className="h-6 w-6 text-[#0f1e36]" />
+            <h1 className="text-xl font-bold text-[#0f1e36]">My Class Register &amp; Student Roster</h1>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
+            Alphabetical class directory, daily attendance register, and overall form class averages
+          </p>
+        </div>
+
+        {formClass && activeTerm ? (
+          <DailyRegisterSheet
+            schoolClassId={formClass.id}
+            className={formClass.name}
+            termId={activeTerm.id}
+            termLabel={`Academic Year ${activeTerm.academicYear.year} • Term ${activeTerm.termNumber}`}
+            isTermClosed={activeTerm.isClosed}
+            todayStr={todayStr}
+            students={registerStudents}
+          />
+        ) : (
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 text-xs text-slate-600">
+            You are not currently assigned as a Form Teacher for a register class. Contact Administration to assign your Form Class.
+          </div>
+        )}
+
+        {/* Alphabetical Roster of All Assigned Teaching Classes (Personal Details Only — No Fees) */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-4 border-b border-slate-200 bg-slate-50">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#0f1e36]">
+              Assigned Teaching Classes Roster (Alphabetical A–Z)
+            </h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
+                  <th className="p-3.5">Student ID</th>
+                  <th className="p-3.5">Full Name (A–Z)</th>
+                  <th className="p-3.5 text-center">Sex</th>
+                  <th className="p-3.5">Class Stream</th>
+                  <th className="p-3.5">Guardian Contact</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {assignedStudentsRaw.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-8 text-center text-slate-400">
+                      No students in your assigned classes yet.
+                    </td>
+                  </tr>
+                ) : (
+                  (assignedStudentsRaw as any[]).map((st) => (
+                    <tr key={st.id} className="hover:bg-slate-50/70">
+                      <td className="p-3.5 font-mono font-bold text-blue-800 uppercase">
+                        {st.studentNumber}
+                      </td>
+                      <td className="p-3.5 font-bold text-slate-900">
+                        {st.lastName}, {st.firstName}
+                      </td>
+                      <td className="p-3.5 text-center font-semibold">
+                        {st.gender?.toUpperCase() === 'FEMALE' ? 'Female' : 'Male'}
+                      </td>
+                      <td className="p-3.5">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 font-medium">
+                          <GraduationCap className="h-3.5 w-3.5 text-[#0f1e36]" />
+                          <span>{st.enrolments[0]?.schoolClass.name || 'Unassigned'}</span>
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-slate-600">
+                        {st.guardianName || '—'} {st.guardianPhone ? `(${st.guardianPhone})` : ''}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ADMIN & FINANCE VIEW: Full Student Directory + Enrollment Compilation + Admin Enrol/Remove
   const whereCondition: any = {};
 
   if (query) {
@@ -36,7 +238,7 @@ export default async function StudentsPage({
     };
   }
 
-  const [students, enrolledClasses] = await Promise.all([
+  const [students, enrolledClasses] = await prisma.$transaction([
     prisma.student.findMany({
       where: whereCondition,
       include: {
@@ -45,16 +247,13 @@ export default async function StudentsPage({
           orderBy: { academicYear: 'desc' },
           take: 1,
         },
-        user: {
-          select: { email: true, isActive: true },
-        },
         invoices: {
           select: { balance: true },
           orderBy: { createdAt: 'desc' },
           take: 1,
         },
       },
-      orderBy: { studentNumber: 'asc' },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     }),
     prisma.schoolClass.findMany({
       orderBy: [{ formLevel: 'asc' }, { name: 'asc' }],
@@ -85,7 +284,11 @@ export default async function StudentsPage({
   }, {});
 
   const grandTotalEnrolled = Object.values(groupedByForm).reduce((sum, f) => sum + f.total, 0);
-  const canRegister = session?.role === Role.ADMIN || session?.role === Role.TEACHER;
+
+  async function handleRemoveStudent(formData: FormData) {
+    'use server';
+    await removeStudentAction(formData);
+  }
 
   return (
     <div className="space-y-6 font-sans">
@@ -101,7 +304,7 @@ export default async function StudentsPage({
           </p>
         </div>
 
-        {canRegister && <RegisterStudentDialog classes={enrolledClasses} />}
+        {isAdmin && <RegisterStudentDialog classes={enrolledClasses} />}
       </div>
 
       {/* Enrollment Compilation Summary */}
@@ -109,7 +312,7 @@ export default async function StudentsPage({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h2 className="text-sm font-bold uppercase tracking-wider text-[#0f1e36]">
-              Active Enrollment Compilation (By Form & Class)
+              Active Enrollment Compilation (By Form &amp; Class)
             </h2>
             <p className="text-xs text-slate-500">
               Live headcount of active enrolled students across all streams
@@ -156,7 +359,7 @@ export default async function StudentsPage({
             type="text"
             name="query"
             defaultValue={query || ''}
-            placeholder="Search by student name or ID (e.g. phr27k8m4)..."
+            placeholder="Search by student name or ID..."
             className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f1e36]"
           />
         </form>
@@ -197,18 +400,19 @@ export default async function StudentsPage({
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
                 <th className="p-4">Student Number</th>
-                <th className="p-4">Full Name</th>
+                <th className="p-4">Full Name (A–Z)</th>
+                <th className="p-4 text-center">Sex</th>
                 <th className="p-4">Class Stream</th>
-                <th className="p-4">Admission Year</th>
                 <th className="p-4">Status</th>
                 <th className="p-4 text-right">Fee Balance</th>
                 <th className="p-4 text-right">Report Card</th>
+                {isAdmin && <th className="p-4 text-right">Remove</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 text-slate-700">
               {students.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-400">
+                  <td colSpan={isAdmin ? 8 : 7} className="p-8 text-center text-slate-400">
                     No student records found matching the filter criteria.
                   </td>
                 </tr>
@@ -223,7 +427,10 @@ export default async function StudentsPage({
                         {student.studentNumber}
                       </td>
                       <td className="p-4 font-semibold text-slate-900">
-                        {student.firstName} {student.lastName}
+                        {student.lastName}, {student.firstName}
+                      </td>
+                      <td className="p-4 text-center font-semibold">
+                        {student.gender?.toUpperCase() === 'FEMALE' ? 'F' : 'M'}
                       </td>
                       <td className="p-4">
                         <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium">
@@ -231,7 +438,6 @@ export default async function StudentsPage({
                           <span>{currentClass}</span>
                         </span>
                       </td>
-                      <td className="p-4">{student.admissionYear}</td>
                       <td className="p-4">
                         <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
                           {student.status}
@@ -253,6 +459,20 @@ export default async function StudentsPage({
                           <span aria-hidden="true">&rarr;</span>
                         </a>
                       </td>
+                      {isAdmin && (
+                        <td className="p-4 text-right">
+                          <form action={handleRemoveStudent}>
+                            <input type="hidden" name="studentId" value={student.id} />
+                            <button
+                              type="submit"
+                              title="Remove student record"
+                              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition cursor-pointer"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </form>
+                        </td>
+                      )}
                     </tr>
                   );
                 })

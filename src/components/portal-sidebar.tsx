@@ -3,15 +3,16 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { 
-  LayoutDashboard, 
-  Users, 
-  GraduationCap, 
-  CreditCard, 
-  BookOpen, 
-  FileText, 
-  Settings, 
-  LogOut 
+import {
+  LayoutDashboard,
+  Users,
+  GraduationCap,
+  CreditCard,
+  BookOpen,
+  FileText,
+  Settings,
+  ShieldCheck,
+  LogOut,
 } from 'lucide-react';
 import { SessionPayload } from '@/lib/auth';
 
@@ -21,9 +22,11 @@ interface PortalSidebarProps {
 
 export function PortalSidebar({ session }: PortalSidebarProps) {
   const pathname = usePathname();
-  const isStaff = session.role !== 'STUDENT';
-  const isAdmin = session.role === 'ADMIN';
-  const isFinance = session.role === 'ADMIN' || session.role === 'FINANCE';
+  const role = session.role;
+
+  const isAdmin = role === 'ADMIN';
+  const isStaff = role !== 'STUDENT';
+  const canViewFinance = role === 'ADMIN' || role === 'FINANCE' || role === 'STUDENT';
 
   const navItems = [
     {
@@ -36,10 +39,10 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
       label: 'Admissions Desk',
       href: '/portal/admissions',
       icon: FileText,
-      show: isStaff,
+      show: isAdmin,
     },
     {
-      label: 'Student Directory',
+      label: role === 'TEACHER' ? 'My Class Register' : 'Student Directory',
       href: '/portal/students',
       icon: Users,
       show: isStaff,
@@ -48,19 +51,25 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
       label: 'Marks & Academics',
       href: '/portal/academics',
       icon: GraduationCap,
-      show: true,
+      show: role === 'ADMIN' || role === 'TEACHER' || role === 'STUDENT',
     },
     {
       label: 'Fee Statements',
       href: '/portal/finance',
       icon: CreditCard,
-      show: true,
+      show: canViewFinance,
     },
     {
       label: 'Library Vault',
       href: '/portal/library',
       icon: BookOpen,
       show: true,
+    },
+    {
+      label: 'Admin & Term Control',
+      href: '/portal/admin',
+      icon: ShieldCheck,
+      show: isAdmin,
     },
     {
       label: 'Settings & Security',
@@ -106,7 +115,6 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={false}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-xs'
@@ -130,13 +138,13 @@ export function PortalSidebar({ session }: PortalSidebarProps) {
             {session.role.toLowerCase()}
           </p>
         </div>
-        <a
+        <Link
           href="/api/auth/logout"
           className="p-2 rounded-lg hover:bg-white/10 text-slate-400 hover:text-red-400 transition"
           title="Sign out of portal"
         >
           <LogOut className="h-4 w-4" />
-        </a>
+        </Link>
       </div>
     </aside>
   );

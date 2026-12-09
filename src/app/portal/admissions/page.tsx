@@ -12,7 +12,7 @@ export default async function AdmissionsPortalPage() {
   await connection();
   const session = await getSession();
 
-  if (!session || (session.role !== Role.ADMIN && session.role !== Role.TEACHER)) {
+ if (!session || session.role !== Role.ADMIN) {
     redirect('/portal');
   }
 
